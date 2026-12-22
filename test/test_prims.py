@@ -489,10 +489,15 @@ class TestRefs(TestCase):
     hw_classification = HardwareClassification.ACCELERATOR
 
     @parametrize("size,stride,storage_offset", [
+        ((2,), (1,), "omitted"),
+        ((1, 2), (5, 1), "omitted"),
         ((2,), (1,), None),
         ((1, 2), (5, 1), None),
         ((2,), (1,), 0),
-        ((6,), (1,), None),
+        ((1, 2), (5, 1), 0),
+        ((2,), (1,), 3),
+        ((1, 2), (5, 1), 3),
+        ((6,), (1,), "omitted"),
     ])
     def test_as_strided_scatter_storage_offset(self, device, size, stride, storage_offset):
         if len(size) == 2:
@@ -500,7 +505,7 @@ class TestRefs(TestCase):
         else:
             x = torch.arange(10.0, device=device)[2:8]
         src = torch.full(size, 99.0, device=device)
-        kwargs = {} if storage_offset is None else {"storage_offset": storage_offset}
+        kwargs = {} if storage_offset == "omitted" else {"storage_offset": storage_offset}
         expected = torch.as_strided_scatter(x, src, size, stride, **kwargs)
         actual = refs.as_strided_scatter(x, src, size, stride, **kwargs)
         self.assertEqual(actual, expected)
