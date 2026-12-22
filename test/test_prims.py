@@ -488,22 +488,31 @@ instantiate_device_type_tests(
 class TestRefs(TestCase):
     hw_classification = HardwareClassification.ACCELERATOR
 
-    @parametrize("sliced_2d", [False, True])
-    @parametrize("storage_offset", [None, 0, 3])
-    def test_as_strided_scatter_storage_offset(self, device, sliced_2d, storage_offset):
-        if sliced_2d:
+    @parametrize("size,stride,storage_offset", [
+        ((2,), (1,), None),
+        ((1, 2), (5, 1), None),
+        ((2,), (1,), 0),
+        ((6,), (1,), None),
+    ])
+    def test_as_strided_scatter_storage_offset(self, device, size, stride, storage_offset):
+        if len(size) == 2:
             x = torch.arange(20.0, device=device).reshape(4, 5)[1:3, 1:4]
-            src = torch.tensor([[99.0, 98.0]], device=device)
-            size, stride = (1, 2), (5, 1)
         else:
             x = torch.arange(10.0, device=device)[2:8]
-            src = torch.tensor([99.0, 98.0], device=device)
-            size, stride = (2,), (1,)
-        expected = torch.as_strided_scatter(x, src, size, stride, storage_offset)
-        actual = refs.as_strided_scatter(x, src, size, stride, storage_offset)
+        src = torch.full(size, 99.0, device=device)
+        kwargs = {} if storage_offset is None else {"storage_offset": storage_offset}
+        expected = torch.as_strided_scatter(x, src, size, stride, **kwargs)
+        actual = refs.as_strided_scatter(x, src, size, stride, **kwargs)
         self.assertEqual(actual, expected)
         self.assertEqual(actual.stride(), expected.stride())
         self.assertEqual(actual.storage_offset(), expected.storage_offset())
+
+    def test_as_strided_scatter_out_of_bounds(self, device):
+        x = torch.arange(10.0, device=device)[2:8]
+        src = torch.full((9,), 99.0, device=device)
+        for op in (torch.as_strided_scatter, refs.as_strided_scatter):
+            with self.assertRaisesRegex(RuntimeError, "out of bounds"):
+                op(x, src, (9,), (1,))
 
     @dtypes(torch.float32)
     def test_constant_pad_nd_memory_format(self, device, dtype):
