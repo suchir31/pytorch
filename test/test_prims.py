@@ -488,6 +488,23 @@ instantiate_device_type_tests(
 class TestRefs(TestCase):
     hw_classification = HardwareClassification.ACCELERATOR
 
+    @parametrize("sliced_2d", [False, True])
+    @parametrize("storage_offset", [None, 0, 3])
+    def test_as_strided_scatter_storage_offset(self, device, sliced_2d, storage_offset):
+        if sliced_2d:
+            x = torch.arange(20.0, device=device).reshape(4, 5)[1:3, 1:4]
+            src = torch.tensor([[99.0, 98.0]], device=device)
+            size, stride = (1, 2), (5, 1)
+        else:
+            x = torch.arange(10.0, device=device)[2:8]
+            src = torch.tensor([99.0, 98.0], device=device)
+            size, stride = (2,), (1,)
+        expected = torch.as_strided_scatter(x, src, size, stride, storage_offset)
+        actual = refs.as_strided_scatter(x, src, size, stride, storage_offset)
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual.stride(), expected.stride())
+        self.assertEqual(actual.storage_offset(), expected.storage_offset())
+
     @dtypes(torch.float32)
     def test_constant_pad_nd_memory_format(self, device, dtype):
         # Test memory format is preserved in unambiguous cases

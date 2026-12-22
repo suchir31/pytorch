@@ -3042,7 +3042,9 @@ def as_strided_scatter(
     stride: StrideType,
     storage_offset: int | None = None,
 ) -> TensorLikeType:
-    storage_offset_int = 0 if storage_offset is None else storage_offset
+    storage_offset_int = (
+        input.storage_offset() if storage_offset is None else storage_offset
+    )
     return prims.as_strided_scatter(input, src, size, stride, storage_offset_int)
 
 
